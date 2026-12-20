@@ -74,6 +74,14 @@ docker compose up -d
 
 Keep the same Compose project and volume. The identity, passkey registrations and messages live in `/data`. With Docker Run, pull the image and recreate the container using the same named volume.
 
+### Direct connections in 0.33.0
+
+Update your node and apps to let them connect directly when the network permits. Two updated nodes can also exchange messages directly. A connection can start on a relay, move to direct UDP and fall back to the relay if the network changes. Older versions keep using relays.
+
+The existing Compose file works without new port mappings. Leave outbound HTTPS available for relays. Direct connections also need outbound UDP and reply traffic. Some routers and Docker networks prevent a direct path. Keep the setup page private.
+
+During connection setup, peers that know your endpoint ID can learn network addresses before the node checks account credentials. Codename does not publish those addresses to a public directory. For troubleshooting, temporarily add `CODENAME_LOG_PATHS: "1"` under the node’s `environment` in Compose and run `docker compose up -d`. Check `docker compose logs node` for `path=direct` or `path=relay` on device responses and outgoing direct messages.
+
 ### What changes in 0.20.0
 
 Update both your node and your apps to use automatic relay failover. Codename can switch between Iroh’s US East and US West relays without changing your node ID, invitations or setup QR. Both regions share a provider, so a wider outage can still delay delivery.
