@@ -67,9 +67,18 @@ Deleting the owner keeps the node ID, setup QR, registration settings and other 
 
 ## Update
 
+From image 0.63.0 onward, the node owner can open **Manage node → Updates** in the private web admin or **Settings → Account & node → Node updates** in a paired app. Choose **Update** to install a signed application release. You can close the app once the node accepts the request. Everyone reconnects briefly.
+
+Automatic installation is off by default. Enable **Automatic updates** to choose a daily two-hour window for the whole node. The node stores the window in UTC and the controls show local time. Changes apply across owner devices. The node checks for releases at startup and roughly every six hours even when all apps are closed.
+
+Updates run inside the container. Allow outbound HTTPS to GitHub and its release asset hosts. Keep at least 256 MiB free and allow execution on the data volume for in-app installs. The launcher verifies the release signature and compatibility before switching. If the new version fails its health checks, the previous application resumes on the current archive and the failed version is blocked. Keep regular backups, including the hidden `/data/.codename-updates` directory.
+
+For the first upgrade from an older image, base system patches or a release that requires a newer container, back up the stopped node's volume and run the following in your existing Compose project.
+
 ```sh
 docker compose pull
 docker compose up -d
+docker compose exec node codename-node --version
 ```
 
 Keep the same Compose project and volume. The identity, passkey registrations and messages live in `/data`. With Docker Run, pull the image and recreate the container using the same named volume.
