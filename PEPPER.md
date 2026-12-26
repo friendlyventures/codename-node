@@ -105,10 +105,18 @@ then compares signed history and the projected tables before publishing
 after a successful exit and the verified summary, then follow the recovery steps below before reopening writes. The image
 never starts either node.
 
-For the import example in Pepper’s archive instructions, the directory containing `node.sqlite` is **`/private/converted/pepper`**. Use that path as the argument to `tar -C`. Keep the converted archive private and verify that the tar contains `./node.sqlite` at its root before restoring it to a fresh volume.
+Package the verified Pepper directory for the [standard restore procedure](https://github.com/friendlyventures/pepper-node#moving-an-existing-archive). Use an empty, private backup directory and a fresh filename. Protect the tar as a credential. The `-C` argument must name the directory directly containing `node.sqlite`.
+
+```sh
+umask 077
+tar -cf /private/backup/pepper-node.tar -C /private/converted/pepper .
+tar -tf /private/backup/pepper-node.tar | grep -Fx ./node.sqlite
+```
+
+Stop if either command fails. Use this tar with a fresh Pepper volume, the original Node ID and the Pepper image version you selected above. Keep the Codename backup and the converted archive separate.
 
 ### Final switch and recovery
 
-Verify account and node identities, owner roles, signed history, attachments, active Pepper sessions, push routes and worker checkpoints before following [Pepper’s archive instructions](https://github.com/friendlyventures/pepper-node#moving-an-existing-archive). Test in isolation first. Start only the converted home and its matching workers, with one writer per identity and one consumer per bot. Verify sign-in, queued deliveries, two-way direct and group messages, media and bot replies. Reissue invitation, contact and bot links.
+Verify account and node identities, owner roles, signed history, attachments, active Pepper sessions, push routes and worker checkpoints before starting Pepper. Test in isolation first. Start only the converted home and its matching workers, with one writer per identity and one consumer per bot. Verify sign-in, queued deliveries, two-way direct and group messages, media and bot replies. Reissue invitation, contact and bot links.
 
 Treat network access as a possible source of new writes. Before any new writes, stop the replacement and restore this home's matching snapshot and software together if a check fails. After writes resume, freeze and reconcile or fix forward. Restoring stale data would discard acknowledged messages. Never run a pre-bridge binary against an enrolled archive or Codename against converted Pepper data.
