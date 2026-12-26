@@ -4,7 +4,7 @@ Keep the existing Codename node and archive during enrollment. The temporary [Co
 
 ## Before the maintenance window
 
-1. Coordinate with the operators of homes that exchange messages or share groups with yours. Agree on recovery contacts and keep federation on Codename until everyone is ready. Wait for the published Codename **0.67.0** image for your architecture and a verified conversion procedure. Never point a new Pepper image at an existing Codename volume.
+1. Coordinate with the operators of homes that exchange messages or share groups with yours. Agree on recovery contacts and keep federation on Codename until everyone is ready. Use the [Codename 0.67.0 release](https://github.com/friendlyventures/codename-node/releases/tag/v0.67.0) and the [offline tool](#verify-an-offline-conversion) below. Never point a new Pepper image at an existing Codename volume.
 2. Verify that each person can open the updated Codename app, use their original passkey and install [Pepper](https://peppermessenger.com/download). Check access to both betas on their actual devices. Enabling the handoff replaces the normal Codename interface on eligible accounts.
 3. Use the original Compose project, directory, environment and volume. The example assumes the unmodified public `compose.yaml`. Keep any private setup binding, network options and custom mounts if adapting it. Do not start a second project against this identity.
 4. Disable automatic updates, including external image updaters. Finish any pending install or rollback. Record the running version, node ID, image digest, volume mount, configuration and active accounts privately. Use the ID from the running node, never a display name or a guest’s ID.
@@ -26,7 +26,7 @@ docker compose -f compose.yaml -f compose.pepper.yaml config --quiet
 docker compose -f compose.yaml -f compose.pepper.yaml pull node
 ```
 
-Confirm the image digest against the release and check the resolved project and volume privately. Drain traffic, stop bot workers and stop the node with `docker compose stop -t 45 node`. Make a consistent, encrypted backup of **all** of `/data`, including hidden files, keys, member directories, media, SQLite sidecars and launcher slots. Preserve permissions, worker state and configuration. Rehearse restoration on a separate, offline copy before proceeding. Never run two networked copies of a node.
+Confirm the node image index matches `sha256:2a55e9a397700b40576cb8b6256e60edf9d1d9d46d5e57e64e047e3b9d1efa65` and check the resolved project and volume privately. Drain traffic, stop bot workers and stop the node with `docker compose stop -t 45 node`. Make a consistent, encrypted backup of **all** of `/data`, including hidden files, keys, member directories, media, SQLite sidecars and launcher slots. Preserve permissions, worker state and configuration. Rehearse restoration on a separate, offline copy before proceeding. Never run two networked copies of a node.
 
 Run this block now and after each deliberate scope change. Use both files for every recreation, including in your deployment automation. A plain `docker compose up` can remove the override.
 
@@ -60,6 +60,53 @@ Alternatively, use Python 3.10+ on a **stopped, checkpointed copy** with `python
 Share only the aggregate JSON with the other operators. Exit 0 means the expected active count matched, every active account had a confirmed Pepper sign-in and a registered Pepper device, and no unresolved contact requests remained. Exit 1 means hold. Exit 2 means the tool could not verify the archive. Treat any failure or missing report as a stop. Push routes are optional and counted separately.
 
 **A passing report never authorizes cutover.** Device records cannot establish that a user still controls a passkey, every device has moved, or push delivery works. Verify these separately with each person.
+
+## Verify an offline conversion
+
+This is an offline maintenance operation for an enrolled transition node.
+The image cannot authorize a cutover. Wait for the coordinated switch,
+verify the owner and each active guest can sign in to Pepper, and confirm
+the expected active account count independently. Resolve contact requests
+and drain work on every participating node. Stop writers, launchers and
+bot workers, back up the complete volume privately and rehearse restoration.
+Use a fresh, stopped, checkpointed **copy** including the registry, keys,
+hidden files and media. Avoid network filesystems and never discard SQLite
+sidecars. Keep the original available for rollback.
+
+The digest below pins the offline conversion tool for Linux AMD64 and ARM64. It has a separate purpose from the running node.
+Pull it before going offline. The following shell example uses an unprivileged
+host user who owns the snapshot and will own the new archive. Use the
+corresponding container UID and GID if your Docker installation remaps IDs.
+The input directory must have mode 0700. Allow space for a second archive
+plus SQLite journals. Choose a **new**, separate destination on private storage.
+
+```sh
+set -eu
+image='ghcr.io/friendlyventures/codename-node@sha256:d2ae95845672f9879d76453df95c419aad666d77df95eedfa54ca8412391343b'
+docker pull "$image"
+offline() {
+  docker run --rm --pull=never --read-only --network none --cap-drop ALL \
+    --security-opt no-new-privileges:true --user "$(id -u):$(id -g)" \
+    --tmpfs /tmp:rw,nosuid,noexec,nodev,size=128m "$@"
+}
+offline "$image" --self-test
+expected=2  # Replace with the confirmed count, including the owner.
+mkdir -m 700 /private/converted
+offline --mount type=bind,src=/private/stopped,dst=/snapshot,readonly \
+  --mount type=bind,src=/private/converted,dst=/output \
+  "$image" --convert "$expected"
+```
+
+Without arguments the container only prints help. The self-test generates
+disposable data in memory, checks conversion and device promotion and requires
+rejection of deliberately damaged signed history. Conversion audits the source,
+stages the converted archive, checks the expected count and retained devices,
+then compares signed history and the projected tables before publishing
+`/private/converted/pepper`. Never use a failed run's output. Only proceed
+after a successful exit and the verified summary, then follow the recovery steps below before reopening writes. The image
+never starts either node.
+
+For the import example in Pepper’s archive instructions, the directory containing `node.sqlite` is **`/private/converted/pepper`**. Use that path as the argument to `tar -C`. Keep the converted archive private and verify that the tar contains `./node.sqlite` at its root before restoring it to a fresh volume.
 
 ## Final switch and recovery
 
