@@ -1,0 +1,18 @@
+# Temporary override for an existing home only. Read PEPPER.md first.
+# Always include the original compose.yaml and use the original project.
+services:
+  node:
+    image: ghcr.io/friendlyventures/codename-node:0.67.0
+    # Keep the launcher journal intact and use the image’s matching binary and setup UI.
+    entrypoint: ["/usr/local/lib/codename/codename-node"]
+    command: ["serve", "--data", "/data", "--iroh-devices", "--setup-ui=0.0.0.0:8782"]
+    stop_grace_period: 45s
+    environment:
+      CODENAME_EXPECTED_NODE_ID: "${BRIDGE_HOME_ID:?Set BRIDGE_HOME_ID to the original public node ID}"
+      CODENAME_PEPPER_MIGRATION: "${BRIDGE_SCOPE:?Set BRIDGE_SCOPE explicitly. Start with off}"
+      CODENAME_ALLOW_REGISTRATION: "false"
+      # Official Pepper Google Play signing identities, not local upload keys.
+      CODENAME_PEPPER_ANDROID_ORIGINS: >-
+        android:apk-key-hash:XnJj8c5nDfWWnNtPdldQuOxFevDuNmBAHhgIYRksPSU,
+        android:apk-key-hash:tek3ECE8jeM8D98KiixInd7wHyqtEMqjmg6SZK53Br0,
+        android:apk-key-hash:uE9u6x639hSO9YhrQDrao5auo5quenUreI3uDvh80fc

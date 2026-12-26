@@ -4,6 +4,8 @@ Run your own messaging node in one container. A node supports an owner and up to
 
 Use the latest Codename app on iPhone, Android, [Mac](https://friendlyventures.github.io/codename/) or [Windows](https://github.com/friendlyventures/codename-windows/releases/latest). The invitation page links to TestFlight. External installs depend on Apple’s beta review. After installing, tap the original invitation again.
 
+**Moving an existing home to Pepper?** Read the [operator checklist](PEPPER.md) before changing images or volumes. The standard Compose file leaves enrollment disabled.
+
 ## Start with Docker Compose
 
 Upgrade from 0.10.x or later in place. Older pilots require a fresh volume.
