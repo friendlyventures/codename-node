@@ -24,7 +24,7 @@ docker run -d --name codename-node --restart unless-stopped \
   ghcr.io/friendlyventures/codename-node:latest
 ```
 
-Choose one method. Each example uses its own volume. The node creates its identity automatically on an empty volume. To pin a specific release, replace `latest` with its version, such as `0.20.0`.
+Choose one method. Each example uses its own volume. The node creates its identity automatically on an empty volume. To pin a specific release, replace `latest` with a verified tag such as `0.68.0`. A pinned image needs an explicit change when you upgrade the container.
 
 ## Join a node
 
@@ -75,15 +75,28 @@ Automatic installation is off by default. Enable **Automatic updates** to choose
 
 Updates run inside the container. Allow outbound HTTPS to GitHub and its release asset hosts. Keep at least 256 MiB free and allow execution on the data volume for in-app installs. The launcher verifies the release signature and compatibility before switching. If the new version fails its health checks, the previous application resumes on the current archive and the failed version is blocked. Keep regular backups, including the hidden `/data/.codename-updates` directory.
 
-For the first upgrade from an older image, base system patches or a release that requires a newer container, back up the stopped node's volume and run the following in your existing Compose project.
+### When the app can’t update the node
+
+The signed 0.68.0 release accepts 0.66.0 and 0.67.0 on a compatible launcher. Earlier versions, a direct binary entrypoint or a disabled launcher need a host upgrade. Investigate failed trials before retrying. Never remove the launcher journal to force an update. For a pilot override, follow [Existing pilots](PEPPER.md#existing-pilots) first.
+
+Record your Node ID, accounts, deployment settings, mounts and image digest privately. Stop workers and writers. Back up the complete stopped volume, including hidden files, and verify an isolated restore. Keep the original volume and project name. A host replacement bypasses automatic trial rollback.
+
+**Compose.** In the existing project, check the effective image with `docker compose config --images`. If the tag or digest is pinned, update it in your file or deployment variables first. For example, use `ghcr.io/friendlyventures/codename-node:0.68.0`. Pulling an unchanged pin keeps the old image. Preserve the original volume, Node ID pin, private setup address, registration policy and network settings.
 
 ```sh
-docker compose pull
-docker compose up -d
-docker compose exec node codename-node --version
+docker compose config --images
+docker compose pull node
+docker compose up -d --no-deps node
+docker compose ps node
+docker compose exec -T node curl -fsS http://127.0.0.1:8781/healthz
+docker compose exec -T node codename-node people --data /data
 ```
 
-Keep the same Compose project and volume. The identity, passkey registrations and messages live in `/data`. With Docker Run, pull the image and recreate the container using the same named volume.
+**Docker Run.** Pull the selected image with `docker pull ghcr.io/friendlyventures/codename-node:0.68.0`. Keep the original container stopped with automatic restart disabled. Recreate it under a distinct container name using your original run options, the same named volume or bind mount at `/data`, and the new image. Never start both copies. Run the two checks above with `docker exec CONTAINER` in place of `docker compose exec -T node`.
+
+**Manually installed binaries.** Rehearse on a private copy first. Use a matching node executable and setup assets from the same release with your service manager’s original data path, service user, registration policy and bindings. If you cannot verify that combination, test the supported container on an isolated copy before replacing your service.
+
+Wait for health, then compare the actual running version and ID, roster, admin access, registration policy and chats with your records. Stop on any mismatch. Keep new writes intact if repair is needed. Resume your workers only after verification.
 
 ### Direct connections in 0.33.0
 

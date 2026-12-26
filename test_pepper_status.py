@@ -28,6 +28,10 @@ def fixture(folder):
         CREATE TABLE peers(id TEXT);
         CREATE TABLE contact_requests(peer TEXT,expires INTEGER);
         CREATE TABLE contact_invites(peer TEXT,expires INTEGER);
+        CREATE TABLE messages(status TEXT);
+        CREATE TABLE group_work(id INTEGER);
+        CREATE TABLE bot_events(expires INTEGER);
+        CREATE TABLE push_jobs(expires INTEGER);
     """)
     return db
 
@@ -82,6 +86,27 @@ class Enrollment(unittest.TestCase):
         self.guest.executescript("DELETE FROM contact_requests;"
                                  "INSERT INTO contact_invites VALUES('in',9999999999999);")
         self.assertEqual(self.check(1)["pending_incoming"], 1)
+
+    def test_alert_overlap_and_pending_work_are_advisory_per_active_account(self):
+        self.owner.executescript("""
+            INSERT INTO push_routes VALUES('new');
+            INSERT INTO messages VALUES('saved'), ('delivered');
+            INSERT INTO group_work VALUES(1);
+            INSERT INTO bot_events VALUES(1), (9999999999999);
+            INSERT INTO push_jobs VALUES(1), (9999999999999), (9999999999999);
+        """)
+        self.guest.executescript("INSERT INTO messages VALUES('saved');")
+        report = self.check(0)
+        self.assertEqual(report["accounts_with_only_old_push"], 1)
+        self.assertEqual(report["accounts_with_both_push"], 1)
+        self.assertEqual(report["saved_message_rows"], 2)
+        self.assertEqual(report["group_jobs"], 1)
+        self.assertEqual(report["unexpired_bot_events"], 1)
+        self.assertEqual(report["unexpired_push_jobs"], 2)
+        self.guest.executescript("INSERT INTO retirement VALUES(1);")
+        report = self.check(0, expected=1)
+        self.assertEqual(report["accounts_with_only_old_push"], 0)
+        self.assertEqual(report["saved_message_rows"], 1)
 
     def test_refuse_missing_or_converted_archive(self):
         self.guest.executescript("PRAGMA application_id=123;")

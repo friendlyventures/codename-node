@@ -53,16 +53,24 @@ def inspect(folder, now):
             raise ValueError
         if db.execute("SELECT 1 FROM retirement").fetchone():
             return None
+        db.row_factory = sqlite3.Row
         return db.execute("""
             SELECT
               EXISTS(SELECT 1 FROM passkey WHERE singleton=1 AND length(credential)>0)
               AND EXISTS(SELECT 1 FROM pepper_passkey
-                         WHERE singleton=1 AND signed_in=1 AND length(credential)>0),
-              count(*), count(p.device),
+                         WHERE singleton=1 AND signed_in=1 AND length(credential)>0) AS confirmed,
+              count(*) AS devices, count(p.device) AS routes,
+              EXISTS(SELECT 1 FROM push_routes r JOIN devices old ON old.id=r.device
+                     WHERE NOT EXISTS(SELECT 1 FROM pepper_devices q WHERE q.device=old.digest))
+                AS old_alerts,
               (SELECT count(*) FROM contact_invites
-               WHERE peer IS NOT NULL AND expires>?1 AND peer NOT IN (SELECT id FROM peers)),
+               WHERE peer IS NOT NULL AND expires>?1 AND peer NOT IN (SELECT id FROM peers)) AS incoming,
               (SELECT count(*) FROM contact_requests
-               WHERE expires>?1 AND peer NOT IN (SELECT id FROM peers))
+               WHERE expires>?1 AND peer NOT IN (SELECT id FROM peers)) AS outgoing,
+              (SELECT count(*) FROM messages WHERE status='saved') AS saved,
+              (SELECT count(*) FROM group_work) AS group_jobs,
+              (SELECT count(*) FROM bot_events WHERE expires>?1) AS bot_jobs,
+              (SELECT count(*) FROM push_jobs WHERE expires>?1) AS alert_jobs
             FROM pepper_devices e JOIN devices d ON d.digest=e.device
             LEFT JOIN push_routes p ON p.device=d.id
         """, (now,)).fetchone()
@@ -79,18 +87,24 @@ def main(args):
         print("Cannot verify every archive. Check the read-only mount, schema and roster.", file=sys.stderr)
         return 2
     active = [row for row in rows if row is not None]
-    confirmed = sum(row[0] for row in active)
-    with_device = sum(row[1] > 0 for row in active)
-    incoming = sum(row[3] for row in active)
-    outgoing = sum(row[4] for row in active)
+    confirmed = sum(row["confirmed"] for row in active)
+    with_device = sum(row["devices"] > 0 for row in active)
+    incoming = sum(row["incoming"] for row in active)
+    outgoing = sum(row["outgoing"] for row in active)
     complete = (int(args[1]) == len(active) == confirmed == with_device
                 and incoming == outgoing == 0)
     print(json.dumps({
         "checked_unix_ms": now, "enrollment_checks_passed": complete,
         "expected_active": int(args[1]), "active": len(active),
         "confirmed": confirmed, "accounts_with_pepper_device": with_device,
-        "pepper_devices": sum(row[1] for row in active),
-        "optional_push_routes": sum(row[2] for row in active),
+        "pepper_devices": sum(row["devices"] for row in active),
+        "optional_push_routes": sum(row["routes"] for row in active),
+        "accounts_with_only_old_push": sum(row["old_alerts"] and not row["routes"] for row in active),
+        "accounts_with_both_push": sum(row["old_alerts"] and row["routes"] > 0 for row in active),
+        "saved_message_rows": sum(row["saved"] for row in active),
+        "group_jobs": sum(row["group_jobs"] for row in active),
+        "unexpired_bot_events": sum(row["bot_jobs"] for row in active),
+        "unexpired_push_jobs": sum(row["alert_jobs"] for row in active),
         "pending_incoming": incoming, "pending_outgoing": outgoing,
     }))
     return 0 if complete else 1
