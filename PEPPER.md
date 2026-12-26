@@ -45,6 +45,22 @@ Check health, version 0.67.0, unchanged node ID, account roster, owner admin acc
 - The scope is a single account or the entire home. Replacing one ID with another withdraws Pepper access for the first person. Only once **every** active account is ready and the operators agree, set `BRIDGE_SCOPE=1` and repeat the block. Verify fresh Pepper sign-in for every owner and guest. Saving a passkey alone is insufficient.
 - To suspend the handoff, set `BRIDGE_SCOPE=off` and repeat the block. This also suspends existing Pepper access. It does not erase staged keys, sessions or push routes. Check that Codename reconnects. Keep the bridge binary and the same archive. Activation marks the archive for bridge-aware readers even after suspension. Never lower the database version manually.
 
+## Report enrollment without exposing accounts
+
+Save [pepper-status.py](pepper-status.py) alongside your Compose file. Count the expected active accounts from your original roster, including the owner and all guests, excluding retired accounts. Replace `3` with that number. For the running public Compose service, run the following on its Docker host.
+
+```sh
+docker run --rm -i --network none --read-only \
+  --volumes-from "$(docker compose ps -q node):ro" \
+  python:3.12-alpine python -B - /data 3 < pepper-status.py
+```
+
+Alternatively, use Python 3.10+ on a **stopped, checkpointed copy** with `python3 pepper-status.py /private/snapshot 3`. Never delete SQLite sidecars. The live command mounts the archive read-only and reads committed WAL entries. Each account is sampled separately, so repeat the check on the frozen snapshot.
+
+Share only the aggregate JSON with the other operators. Exit 0 means the expected active count matched, every active account had a confirmed Pepper sign-in and a registered Pepper device, and no unresolved contact requests remained. Exit 1 means hold. Exit 2 means the tool could not verify the archive. Treat any failure or missing report as a stop. Push routes are optional and counted separately.
+
+**A passing report never authorizes cutover.** Device records cannot establish that a user still controls a passkey, every device has moved, or push delivery works. Verify these separately with each person.
+
 ## Final switch and recovery
 
 Resolve outstanding contact requests, finish deliveries and drain bot work. Schedule a shared freeze across all participating homes. Keep serving the bridge if anyone is missing, a peer is unprepared or the conversion and verification tools are unavailable.
